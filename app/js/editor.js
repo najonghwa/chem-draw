@@ -189,7 +189,7 @@
       if (P.poly) u += `<polyline points="${P.poly.map(q => f(q.x) + ',' + f(q.y)).join(' ')}" fill="none" stroke="${HOV}" stroke-width="${f(2 / s)}" stroke-linejoin="round" stroke-linecap="round"/>`;
       if (P.ring) u += `<polygon points="${P.ring.map(q => f(q.x) + ',' + f(q.y)).join(' ')}" fill="rgba(29,78,216,.05)" stroke="${HOV}" stroke-width="${w}" ${dash}/>`;
       if (P.box) { const b = P.box; u += `<rect x="${f(b.x0)}" y="${f(b.y0)}" width="${f(b.x1 - b.x0)}" height="${f(b.y1 - b.y0)}" fill="rgba(29,78,216,.06)" stroke="${HOV}" stroke-width="${w}" ${dash}/>`; }
-      if (P.text) u += `<text x="${f(P.text.x + 8 / s)}" y="${f(P.text.y - 8 / s)}" font-size="${f(13 / s)}" fill="${HOV}" font-family="Pretendard, sans-serif" font-weight="600">${CD.esc(P.text.t)}</text>`;
+      if (P.text) u += `<text x="${f(P.text.x + 8 / s)}" y="${f(P.text.y - 8 / s)}" font-size="${f(13 / s)}" fill="${HOV}" font-family="'Pretendard Variable', Pretendard, sans-serif" font-weight="600">${CD.esc(P.text.t)}</text>`;
     }
     ed.rotH = null;
     const sp = ed.selPts();

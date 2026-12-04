@@ -61,13 +61,14 @@
   ];
   const ELS = ['C', 'H', 'N', 'O', 'S', 'P', 'F', 'Cl', 'Br', 'I', 'Si', 'B', 'Al', 'Ti', 'Zr', 'Hf', 'Ta'];
   const GRPS = ['Me', 'Et', 'iPr', 'tBu', 'Ph', 'OMe', 'OEt', 'OiPr', 'OtBu', 'NMe2', 'NEt2', 'NEtMe', 'SiMe3', 'Cp', 'Cp*', 'MeCp', 'EtCp', 'CO'];
-  const sub = s => CD.esc(s).replace(/(\d+)/g, '<sub>$1</sub>');
+  // 화학식 숫자(글자·괄호 바로 뒤)만 아래 첨자 — 그림의 글 규칙과 같게
+  const sub = s => CD.esc(s).replace(/([A-Za-z)\]])(\d+)/g, '$1<sub>$2</sub>');
+  const attr = s => CD.esc(s).replace(/"/g, '&quot;');
 
   /* ---------- 만들기 ---------- */
   $('#tools').innerHTML = TOOLS.map(t => (t === '|' ? '<i class="sep"></i>' : `<button data-tool="${t[0]}" title="${t[1]}"><svg viewBox="0 0 24 24">${IC[t[0]]}</svg></button>`)).join('');
   $('#els').innerHTML = ELS.map(e => `<button data-el="=${e}">${e}</button>`).join('') + '<button data-pt title="주기율표">…</button>';
   $('#grps').innerHTML = GRPS.map(g => `<button data-el="${g}">${sub(g)}</button>`).join('');
-  $('#tpls').innerHTML = CD.TEMPLATES.map((t, i) => `<button data-tpl="${i}" title="${CD.esc(t.title)}">${sub(t.name)}</button>`).join('');
   $('#ptable').innerHTML = CD.ELIST.map(s => {
     const e = CD.EL[s], col = e.f ? 3 + e.f : e.group, row = e.f ? (e.period === 6 ? 9 : 10) : e.period;
     return `<button data-el="=${s}" style="grid-column:${col};grid-row:${row}" title="${e.z} ${s}">${s}</button>`;
@@ -199,8 +200,10 @@
   }
 
   /* ---------- 틀 넣기 ---------- */
-  function insertTpl(i) {
-    const fr = CD.tplFrag(CD.TEMPLATES[i]), r = $('#cv').getBoundingClientRect(), v = ed.view, B = CD.BOND;
+  function insertTpl(id) {
+    const t = CD.lib.items.find(x => x.id === id);
+    if (!t) return;
+    const fr = JSON.parse(JSON.stringify(t.mol)), r = $('#cv').getBoundingClientRect(), v = ed.view, B = CD.BOND;
     let at = { x: (r.width / 2 - v.tx) / v.s, y: (r.height / 2 - v.ty) / v.s };
     const bb = ed.mol.isEmpty() ? null : CD.molBox(ed.mol, ed.ctx);
     if (bb) at = { x: bb.x1 + 4 * B, y: (bb.y0 + bb.y1) / 2 };
@@ -208,6 +211,99 @@
     const sx = at.x * v.s + v.tx;
     if (sx > r.width - 60) ed.fit();
   }
+
+  /* ---------- 틀 모음: + 저장 · 편집(이름 · 바꾸기 · 지우기 · 되살리기) ---------- */
+  const lib = CD.lib, tps = { edit: false, adding: false, del: null };
+  const plainFormula = m => CD.hill(m.formula(null).cnt).map(([e, n]) => e + (n > 1 ? n : '')).join('');
+  // 틀로 담을 그림: 고른 것(없으면 전체) — 화살표·글도 함께
+  function tplFrag() {
+    const m = outMol();
+    if (m.isEmpty()) { toast('그린 것이 없음'); return null; }
+    return { mol: JSON.parse(JSON.stringify(m)), title: plainFormula(m) };
+  }
+  function renderTpls() {
+    const box = $('#tpls');
+    $('#tplEditBtn').textContent = tps.edit ? '완료' : '편집';
+    if (!tps.edit) {
+      box.className = 'chips';
+      box.innerHTML = lib.items.map(t => `<button data-tpl="${attr(t.id)}" title="${attr(t.title || t.name)}">${sub(t.name)}</button>`).join('') +
+        (tps.adding
+          ? '<span class="tplnew"><input id="tplName" maxlength="60" spellcheck="false" autocomplete="off" placeholder="이름"><button data-act="tplSave" class="pri">저장</button></span>'
+          : '<button data-act="tplAdd" class="add" title="지금 그림(고른 것이 있으면 그것)을 틀로">+ 저장</button>');
+      return;
+    }
+    box.className = 'tpled';
+    box.innerHTML = lib.items.map(t => `<div class="row" data-id="${attr(t.id)}">` +
+      `<input value="${attr(t.name)}" maxlength="60" spellcheck="false" autocomplete="off" title="이름 · Enter">` +
+      '<button data-act="tplRe" title="지금 그림(고른 것이 있으면 그것)으로 바꾸기">바꾸기</button>' +
+      `<button data-act="tplDel" class="del${tps.del === t.id ? ' on' : ''}" title="지우기">${tps.del === t.id ? '지우기' : '×'}</button></div>`).join('') +
+      (lib.missing().length ? '<button data-act="tplRestore" class="restore">기본 틀 되살리기</button>' : '');
+  }
+  async function tplRun(o, done) {
+    try { await lib.op(o); if (done) toast(done); }
+    catch (e) { toast('틀 저장 안 됨: ' + e.message); }
+    renderTpls();
+  }
+  function tplSave() {
+    const inp = $('#tplName'), name = inp.value.trim();
+    if (!name) { inp.focus(); return; }
+    const fr = tplFrag();
+    tps.adding = false;
+    if (!fr) { renderTpls(); return; }
+    tplRun({ op: 'add', item: { id: lib.newId(), name, title: fr.title, mol: fr.mol } }, name + ' 틀 저장');
+  }
+  function tplAct(a, b) {
+    const row = b.closest('[data-id]'), id = row && row.dataset.id, t = id && lib.items.find(x => x.id === id);
+    if (a !== 'tplDel') tps.del = null;
+    switch (a) {
+      case 'tplEdit': tps.edit = !tps.edit; tps.adding = false; renderTpls(); break;
+      case 'tplAdd': {
+        const fr = tplFrag();
+        if (!fr) return;
+        tps.adding = true;
+        renderTpls();
+        const inp = $('#tplName');
+        inp.value = fr.title;
+        inp.focus();
+        inp.select();
+        break;
+      }
+      case 'tplSave': tplSave(); break;
+      case 'tplRe': { const fr = t && tplFrag(); if (fr) tplRun({ op: 'set', id, fields: fr }, t.name + ' 바꿈'); break; }
+      case 'tplDel':
+        if (!t) break;
+        if (tps.del === id) { tps.del = null; tplRun({ op: 'del', id }, t.name + ' 지움'); }
+        else { tps.del = id; renderTpls(); }
+        break;
+      case 'tplRestore': tplRun({ op: 'restore', items: lib.seeds() }, '기본 틀 되살림'); break;
+    }
+  }
+  const tplBox = $('#tpls');
+  // 저장 단추를 눌러도 이름 칸이 포커스를 잃지 않게
+  tplBox.addEventListener('mousedown', e => { if (e.target.closest('[data-act="tplSave"]')) e.preventDefault(); });
+  tplBox.addEventListener('keydown', e => {
+    const inp = e.target;
+    if (inp.tagName !== 'INPUT' || e.isComposing) return;
+    if (inp.id === 'tplName') {
+      if (e.key === 'Enter') { e.preventDefault(); tplSave(); }
+      else if (e.key === 'Escape') { tps.adding = false; renderTpls(); }
+      return;
+    }
+    if (e.key === 'Enter') inp.blur();
+    else if (e.key === 'Escape') { const t = lib.items.find(x => x.id === inp.closest('[data-id]').dataset.id); if (t) inp.value = t.name; inp.blur(); }
+  });
+  // 이름 바꾸기 — Enter 나 칸을 벗어날 때
+  tplBox.addEventListener('change', e => {
+    const row = e.target.closest('[data-id]'), t = row && lib.items.find(x => x.id === row.dataset.id);
+    if (!t) return;
+    const name = e.target.value.trim();
+    if (!name) { e.target.value = t.name; return; }
+    if (name !== t.name) tplRun({ op: 'set', id: t.id, fields: { name } }, '이름 바꿈');
+  });
+  // 새 틀 이름 칸 밖을 누르면 취소
+  tplBox.addEventListener('focusout', e => {
+    if (e.target.id === 'tplName' && tps.adding) { tps.adding = false; setTimeout(renderTpls, 0); }
+  });
 
   /* ---------- 단추 ---------- */
   // 글 복사 — http 주소에서도 되게 옛 방식(execCommand)으로 한 번 더
@@ -253,7 +349,8 @@
     if (b.dataset.tool) ed.setTool(b.dataset.tool);
     else if (b.dataset.el) { ed.setTool('atom', b.dataset.el); if (b.closest('#ptable')) pt.hidden = true; }
     else if ('pt' in b.dataset) pt.hidden = !pt.hidden;
-    else if (b.dataset.tpl) insertTpl(+b.dataset.tpl);
+    else if (b.dataset.tpl) insertTpl(b.dataset.tpl);
+    else if (b.dataset.act && b.dataset.act.startsWith('tpl')) tplAct(b.dataset.act, b);
     else if (b.dataset.act) act(b.dataset.act);
   });
 
@@ -274,6 +371,7 @@
   } catch (e) { /* 망가진 저장본은 무시 */ }
   updateInfo();
   markTool();
+  lib.load().then(renderTpls);
   // 창 크기가 바뀌어도 그림이 그림판 가운데를 지키게
   let cvW = 0, cvH = 0;
   new ResizeObserver(([en]) => {

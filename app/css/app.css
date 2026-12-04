@@ -1,8 +1,13 @@
+/* 글꼴은 앱에 함께(사내망에서 인터넷 없이도 같은 모양) — 라이선스 fonts/OFL.txt */
+@font-face {
+  font-family: 'Pretendard Variable'; font-weight: 45 920; font-style: normal; font-display: swap;
+  src: url('../fonts/PretendardVariable.woff2') format('woff2-variations'), url('../fonts/PretendardVariable.woff2') format('woff2');
+}
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 html, body { height: 100%; margin: 0; }
 body {
-  font: 13px/1.4 Pretendard, 'Pretendard Variable', -apple-system, 'Malgun Gothic', sans-serif;
+  font: 13px/1.4 'Pretendard Variable', Pretendard, -apple-system, 'Malgun Gothic', sans-serif;
   color: #1f2937; background: #f5f6f8;
   display: flex; flex-direction: column; overflow: hidden;
 }
@@ -42,8 +47,23 @@ main { flex: 1; display: flex; min-height: 0; }
 .side h3 { font-size: 12px; font-weight: 600; color: #6b7280; margin: 12px 0 6px; }
 .side section:first-child h3 { margin-top: 2px; }
 .chips { display: flex; flex-wrap: wrap; gap: 4px; }
-.chips button { border-color: #e5e7eb; padding: 3px 7px; min-width: 34px; font-family: Arial, sans-serif; }
+.chips button { border-color: #e5e7eb; padding: 3px 7px; min-width: 34px; font-family: Arial, 'Pretendard Variable', sans-serif; }
 .chips button.on { border-color: #1d4ed8; }
+
+/* 틀 모음: + 저장 · 편집 */
+.side h3.hrow { display: flex; justify-content: space-between; align-items: center; }
+.side h3.hrow button { font-size: 12px; font-weight: 500; color: #1d4ed8; padding: 0 6px; }
+.chips button.add { color: #1d4ed8; border: 1px dashed #9db5ef; font-family: inherit; }
+.tplnew { display: inline-flex; gap: 4px; }
+.tplnew input, .tpled input { width: 150px; font: 13px Arial, 'Pretendard Variable', sans-serif; padding: 3px 6px; border: 1px solid #e5e7eb; border-radius: 6px; outline: 0; }
+.tplnew input:focus, .tpled input:focus { border-color: #1d4ed8; }
+.tpled { display: flex; flex-direction: column; gap: 4px; }
+.tpled .row { display: flex; gap: 4px; }
+.tpled .row input { flex: 0 1 150px; min-width: 0; }
+.tpled button { padding: 3px 8px; border-color: #e5e7eb; flex: none; white-space: nowrap; }
+.tpled .del { min-width: 30px; color: #6b7280; }
+.tpled .del.on { background: #dc2626; border-color: #dc2626; color: #fff; }
+.tpled .restore { align-self: flex-start; color: #1d4ed8; }
 .els { display: grid; grid-template-columns: repeat(6, 1fr); }
 .els button { min-width: 0; padding: 4px 0; }
 sub { font-size: 75%; line-height: 0; }

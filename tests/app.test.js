@@ -1,17 +1,15 @@
 // 구조식 앱 시험(반응식 · 내보내기 · 저장 · 지우개 · 손 도구) — 실제 브라우저에서 마우스·키보드로
-// 서버를 켠 뒤: node tests/app.test.js [주소]   (기본 http://localhost:8791/)
-// playwright-core 가 없으면: npm i --no-save playwright-core && npx playwright-core install chromium
-const { chromium } = require(process.env.PLAYWRIGHT || 'playwright-core');
-const URL = process.argv[2] || process.env.URL || 'http://localhost:8791/';
+// node tests/app.test.js   (serve.py 를 임시 폴더로 따로 켜서 시험 — tests/helpers.js)
+const H = require('./helpers');
 (async () => {
-  const b = await chromium.launch({ channel: 'chrome' }).catch(() => chromium.launch());
+  const srv = await H.startServer();
+  const b = await H.launch();
   const p = await b.newPage({ viewport: { width: 1707, height: 843 } });
-  const errs = [], log = [];
-  const ok = (name, cond, extra) => log.push((cond ? 'OK   ' : 'FAIL ') + name + (extra !== undefined ? '  ' + JSON.stringify(extra) : ''));
+  const errs = [], { ok, report } = H.checker();
   p.on('pageerror', e => errs.push(String(e)));
-  p.on('console', m => { if (m.type() === 'error' && !/jsdelivr|pretendard/i.test(m.text())) errs.push(m.text()); });
-  await p.goto(URL, { waitUntil: 'domcontentloaded' });
-  await p.waitForFunction(() => window.CD && CD.ed && document.querySelectorAll('#tpls button').length > 0);
+  p.on('console', m => { if (m.type() === 'error') errs.push(m.text()); });
+  await p.goto(srv.url, { waitUntil: 'domcontentloaded' });
+  await p.waitForFunction(() => window.CD && CD.ed && document.querySelectorAll('#tpls [data-tpl]').length > 0);
   await p.evaluate(() => { if (!CD.ed.mol.isEmpty()) document.querySelector('button[data-act="new"]').click(); });
   await p.waitForTimeout(300);
   const B = 40;
@@ -22,7 +20,7 @@ const URL = process.argv[2] || process.env.URL || 'http://localhost:8791/';
   const st = () => p.evaluate(() => ({ R: [...CD.ed.mol.R.values()], T: [...CD.ed.mol.T.values()], hist: CD.ed.hist.length, atoms: CD.ed.mol.A.size }));
 
   // 1) Hf(NMe2)4 틀
-  await p.locator('#tpls button').nth(2).click();
+  await p.click('#tpls [data-tpl="b:Hf(NMe2)4"]');
   await p.keyboard.press('Escape');
   let bb = await box();
   const cy = (bb.y0 + bb.y1) / 2;
@@ -49,7 +47,7 @@ const URL = process.argv[2] || process.env.URL || 'http://localhost:8791/';
   s = await st();
   ok('위·아래 글 저장', s.R[0].top === 'CpH (1.0 eq)' && s.R[0].bot === 'toluene, 80 °C\n12 h', { top: s.R[0].top, bot: s.R[0].bot });
   // 4) CpHf(NMe2)3 틀(자동으로 오른쪽에)
-  await p.locator('#tpls button').nth(0).click();
+  await p.click('#tpls [data-tpl="b:CpHf(NMe2)3"]');
   await p.keyboard.press('Escape');
   bb = await box();
   // 5) 글 도구: "+ HNMe2"
@@ -155,9 +153,8 @@ const URL = process.argv[2] || process.env.URL || 'http://localhost:8791/';
   v1 = await view();
   ok('Space+끌기 = 화면 이동 · 그림 그대로', Math.abs(v1.tx - v0.tx + 80) < 1 && Math.abs(v1.ty - v0.ty - 40) < 1 && (await molStr()) === m0, { dx: v1.tx - v0.tx, dy: v1.ty - v0.ty });
   ok('콘솔 오류 없음', errs.length === 0, errs);
-  console.log(log.join('\n'));
-  const fails = log.filter(l => l.startsWith('FAIL')).length;
-  console.log(fails ? `틀림 ${fails}` : `모두 통과 ${log.length}`);
+  const fails = report();
   await b.close();
+  await srv.close();
   process.exit(fails ? 1 : 0);
 })();
