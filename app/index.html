@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>구조식</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><path d='M16 3 27 9.5v13L16 29 5 22.5v-13Z' fill='none' stroke='%231d4ed8' stroke-width='3' stroke-linejoin='round'/><circle cx='16' cy='16' r='5.5' fill='none' stroke='%231d4ed8' stroke-width='2.5'/></svg>">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<header class="top">
+  <b class="brand">구조식</b>
+  <nav class="grp">
+    <button data-act="new">새로</button>
+    <button data-act="open" title="JSON · MOL · SDF">열기</button>
+    <button data-act="save" title="Ctrl+S">저장</button>
+  </nav>
+  <nav class="grp">
+    <button data-act="undo" title="Ctrl+Z">되돌리기</button>
+    <button data-act="redo" title="Ctrl+Y">다시</button>
+  </nav>
+  <nav class="grp">
+    <button data-act="flipH" title="선택한 것 (없으면 전체)">좌우 뒤집기</button>
+    <button data-act="flipV" title="선택한 것 (없으면 전체)">상하 뒤집기</button>
+  </nav>
+  <nav class="grp">
+    <button data-act="zoomOut" title="축소">−</button><span id="zoom">100%</span><button data-act="zoomIn" title="확대">+</button>
+    <button data-act="fit">맞춤</button>
+  </nav>
+  <span class="sp"></span>
+  <nav class="grp">
+    <button data-act="copyImg" class="pri" title="선택한 것 (없으면 전체) → PPT · 워드에 Ctrl+V">그림 복사</button>
+    <button data-act="png" title="고해상도 PNG">PNG</button>
+    <button data-act="svg">SVG</button>
+    <button data-act="mol" title="ChemDraw 등에서 열림">MOL</button>
+  </nav>
+</header>
+<main>
+  <nav id="tools" class="tools"></nav>
+  <section class="stage" id="stage">
+    <svg id="cv"><g id="world"><g id="lyrH"></g><g id="lyrM"></g><g id="lyrU"></g></g></svg>
+    <input id="labelEd" hidden spellcheck="false" autocomplete="off">
+    <textarea id="textEd" hidden rows="1" spellcheck="false" title="Enter 끝 · Shift+Enter 줄 바꿈 · Esc 취소"></textarea>
+  </section>
+  <aside class="side" id="side">
+    <section><h3>원자</h3><div id="els" class="chips els"></div></section>
+    <section><h3>작용기</h3><div id="grps" class="chips"></div></section>
+    <section><h3>틀</h3><div id="tpls" class="chips"></div></section>
+    <section class="info"><h3 id="infoTitle">정보</h3><div id="info"></div></section>
+  </aside>
+</main>
+<div id="ptable" class="pop" hidden></div>
+<input type="file" id="fileIn" accept=".json,.mol,.sdf,.txt" hidden>
+<div id="toast" hidden></div>
+<script src="js/elements.js"></script>
+<script src="js/model.js"></script>
+<script src="js/render.js"></script>
+<script src="js/editor.js"></script>
+<script src="js/tools.js"></script>
+<script src="js/templates.js"></script>
+<script src="js/io.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
