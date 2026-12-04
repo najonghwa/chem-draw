@@ -3,7 +3,8 @@
 # serve.py: app/ 화면만 내보내고, 틀은 data/templates.json 에 저장한다.
 cd "$(dirname "$0")" || exit 1
 
-ours() { [ -f .server.pid ] && grep -q serve.py "/proc/$(cat .server.pid)/cmdline" 2>/dev/null; }
+# 이전 판(python3 -m http.server)으로 켠 서버도 알아본다 — git pull 뒤 stop 이 먹게
+ours() { [ -f .server.pid ] && grep -qE 'serve\.py|http\.server' "/proc/$(cat .server.pid)/cmdline" 2>/dev/null; }
 
 if [ "$1" = stop ]; then
   if ours; then kill "$(cat .server.pid)" && echo "꺼짐"; else echo "켜져 있지 않음"; fi
