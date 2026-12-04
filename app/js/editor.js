@@ -15,7 +15,7 @@
     onChange: null, onSel: null, onView: null, onTool: null
   });
 
-  const KIND = t => (['select', 'erase', 'chain', 'eta', 'atom', 'arrow', 'text'].includes(t) ? t : t.startsWith('chg') ? 'charge' : t[0] === 'r' ? 'ring' : 'bond');
+  const KIND = t => (['select', 'hand', 'erase', 'chain', 'eta', 'atom', 'arrow', 'text'].includes(t) ? t : t.startsWith('chg') ? 'charge' : t[0] === 'r' ? 'ring' : 'bond');
   ed.kind = () => KIND(ed.tool);
   const same = (a, b) => (!a && !b) || (a && b && a.type === b.type && a.id === b.id && a.part === b.part && !!a.slot === !!b.slot);
   const f = v => Math.round(v * 100) / 100;
@@ -83,6 +83,7 @@
   };
   // 도구에 맞춘 찾기: 화살표 위·아래 빈 글 자리는 화살표·글 도구에서만 잡힌다
   ed.hitFor = function (p) {
+    if (ed.tool === 'hand') return null;
     const h = ed.hit(p);
     return h && h.slot && !h.onText && ed.tool !== 'arrow' && ed.tool !== 'text' ? null : h;
   };
@@ -450,9 +451,13 @@
     const editing = !inp.hidden || !tx.hidden;
     if (!inp.hidden) closeLabel(true);
     if (!tx.hidden) closeText(true);
-    if (editing && e.button === 0 && !space) { ed.lastClick = null; return; }
-    if (e.button === 1 || (e.button === 0 && space)) {
+    // 화면 이동: 손 도구 · Space+끌기 · 가운데(휠) 단추 끌기
+    const hand = space || ed.tool === 'hand';
+    if (editing && e.button === 0 && !hand) { ed.lastClick = null; return; }
+    if (e.button === 1 || (e.button === 0 && hand)) {
       pan = { x: e.clientX, y: e.clientY, tx: ed.view.tx, ty: ed.view.ty };
+      ed.lastClick = null;
+      svg.classList.add('panning');
       svg.setPointerCapture(e.pointerId);
       e.preventDefault();
       return;
@@ -493,7 +498,7 @@
     if (T && T.move) T.move(d, p, e);
   });
   svg.addEventListener('pointerup', e => {
-    if (pan) { pan = null; return; }
+    if (pan) { pan = null; svg.classList.remove('panning'); return; }
     const d = ed.drag;
     if (!d) return;
     const p = ed.pt(e), T = CD.tools[ed.kind()], n0 = ed.hist.length;
@@ -507,7 +512,7 @@
     ed.hover = ed.hitFor(p);
     ed.drawHL(); ed.drawUI();
   });
-  svg.addEventListener('pointercancel', () => { pan = null; ed.drag = null; ed.preview = null; ed.drawUI(); });
+  svg.addEventListener('pointercancel', () => { pan = null; svg.classList.remove('panning'); ed.drag = null; ed.preview = null; ed.drawUI(); });
   svg.addEventListener('pointerleave', () => { if (ed.drag || pan) return; ed.hover = null; ed.preview = null; ed.mouse = null; ed.drawHL(); ed.drawUI(); });
   svg.addEventListener('wheel', e => {
     e.preventDefault();

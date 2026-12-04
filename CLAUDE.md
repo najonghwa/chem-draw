@@ -6,4 +6,4 @@
 - 크기 기준: 결합 길이 `CD.BOND` = 40 · 반응 조건 글 18 · 글 도구 21.
 - 아래 첨자 규칙(render.js `rich`): 글자·`)`·`]` 바로 뒤 숫자만. SVG 글 안 띄어쓰기는 NBSP 로(앞뒤 공백이 사라지지 않게).
 - 서버: `sh run.sh [포트]`(app/ 만 내보냄) · `sh run.sh stop`.
-- 고친 뒤: 브라우저로 열어 콘솔 오류가 없는지 보고 직접 그려 본다(틀 넣기 · 결합 · 이름표 · 화살표 위/아래 글 · Ctrl+Z · 그림 복사/PNG/SVG).
+- 고친 뒤: 서버를 켜고 `node tests/app.test.js`(실제 브라우저로 마우스·키보드 시험, playwright-core 필요 — 없으면 `npm i --no-save playwright-core && npx playwright-core install chromium`). 새 기능은 이 시험에 항목을 더한다. 그리고 직접 그려 본다(틀 넣기 · 결합 · 이름표 · 화살표 위/아래 글 · 손 도구 · Ctrl+Z · 그림 복사/PNG/SVG).

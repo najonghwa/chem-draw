@@ -26,6 +26,7 @@ sh run.sh            # 포트 8791 · 다른 포트: sh run.sh 8080
 - 틀 10종: CpHf(NMe2)3 · CpZr(NMe2)3 · TDMAH · TEMAH · TEMAZ · Hf(OtBu)4 · Zr(OtBu)4 · TDMAT · 3DMAS · TMA
 - η 도구: 고리 가운데 ↔ 금속
 - 선택: 끌어서 상자 · Ctrl+A · 끌어 옮기기 · 회전 손잡이 · 좌우/상하 뒤집기
+- 화면: 손 도구로 끌기 = 이동(Space+끌기 · 휠 단추 끌기도) · 휠 = 확대·축소 · 맞춤
 
 ## 반응식
 
@@ -60,4 +61,5 @@ app/js/templates.js   틀
 app/js/io.js          Molfile · SMILES · SVG · PNG
 app/js/app.js         도구 막대 · 정보 칸 · 파일
 run.sh                서버 켜기·끄기(app/ 만 내보냄)
+tests/app.test.js     브라우저 시험(playwright-core)
 ```
