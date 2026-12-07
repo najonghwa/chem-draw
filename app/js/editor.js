@@ -288,6 +288,7 @@
   };
   ed.insert = function (fr, at) {
     const FA = (fr && fr.arrows) || [], FT = (fr && fr.texts) || [];
+    if (fr) fr = { atoms: fr.atoms || [], bonds: fr.bonds || [] };
     if (!fr || (!fr.atoms.length && !FA.length && !FT.length)) return;
     ed.snap();
     const m = ed.mol, map = new Map();
@@ -301,6 +302,7 @@
       if (nb) Object.assign(nb, { stereo: b.stereo || '', dative: !!b.dative, dpos: b.dpos || 0 });
     }
     ed.setTool('select');
+    ed.clearSel(); // 새로 넣은 것만 고른 채로 (원본이 같이 끌려가지 않게)
     for (const v of map.values()) if (m.A.get(v).el !== '*') ed.sel.atoms.add(v);
     for (const b of m.B.values()) if (ed.sel.atoms.has(b.a) && ed.sel.atoms.has(b.b)) ed.sel.bonds.add(b.id);
     for (const r of FA) ed.sel.arrows.add(Object.assign(m.addArrow(r.x1 + dx, r.y1 + dy, r.x2 + dx, r.y2 + dy, r.kind), { top: r.top || '', bot: r.bot || '' }).id);
@@ -527,12 +529,14 @@
 
   /* ---------- 키보드 ---------- */
   const HOT = { c: 'C', n: 'N', o: 'O', s: 'S', p: 'P', f: 'F', i: 'I', h: 'H', b: 'B', l: 'Cl', r: 'Br' };
+  // 글자 글쇠: 한글 입력 상태면 key 가 'Process'·'ㅜ' 로 오므로 자판 위치(code)로 읽는다
+  const letter = e => (/^[a-z]$/i.test(e.key) ? e.key.toLowerCase() : /^Key[A-Z]$/.test(e.code || '') ? e.code[3].toLowerCase() : '');
   window.addEventListener('keydown', e => {
     const tg = e.target;
     if (tg && (tg.tagName === 'INPUT' || tg.tagName === 'TEXTAREA' || tg.isContentEditable)) return;
     const k = e.key, ctrl = e.ctrlKey || e.metaKey;
     if (ctrl) {
-      const kk = k.toLowerCase();
+      const kk = letter(e);
       if (kk === 'z') { if (e.shiftKey) ed.redo(); else ed.undo(); }
       else if (kk === 'y') ed.redo();
       else if (kk === 'a') ed.selectAll();
@@ -563,7 +567,7 @@
     if (h.type === 'atom') {
       const a = ed.mol.A.get(h.id);
       if (!a) return;
-      const el = HOT[k.toLowerCase()];
+      const el = HOT[letter(e)];
       if (el) { ed.snap(); a.el = el; a.label = null; ed.changed(); e.preventDefault(); }
       else if (k === '+' || k === '=') { ed.snap(); a.chg = Math.min(4, (a.chg || 0) + 1); ed.changed(); }
       else if (k === '-') { ed.snap(); a.chg = Math.max(-4, (a.chg || 0) - 1); ed.changed(); }
@@ -576,7 +580,9 @@
       ed.changed();
     }
   });
-  window.addEventListener('keyup', e => { if (e.key === ' ') { space = false; svg.classList.remove('pan'); } });
+  const spaceOff = () => { space = false; svg.classList.remove('pan'); };
+  window.addEventListener('keyup', e => { if (e.key === ' ') spaceOff(); });
+  window.addEventListener('blur', spaceOff); // Space 를 누른 채 다른 창으로 가도 화면 이동 상태가 남지 않게
 
   ed.init = function () {
     const r = svg.getBoundingClientRect();

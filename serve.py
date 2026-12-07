@@ -44,7 +44,8 @@ def save(items):
 
 def good(t):
     return (isinstance(t, dict) and isinstance(t.get('id'), str) and 0 < len(t['id']) <= 80
-            and isinstance(t.get('name'), str) and 0 < len(t['name']) <= 80 and isinstance(t.get('mol'), dict))
+            and isinstance(t.get('name'), str) and 0 < len(t['name']) <= 80
+            and isinstance(t.get('mol'), dict) and isinstance(t['mol'].get('atoms'), list))
 
 
 def apply(items, o):
@@ -55,6 +56,8 @@ def apply(items, o):
     if op == 'del' and isinstance(o.get('id'), str):
         return [t for t in items if t['id'] != o['id']]
     if op == 'set' and isinstance(o.get('fields'), dict):
+        if o.get('id') not in ids:  # 그사이 다른 사람이 지운 틀
+            raise ValueError('set: no such template')
         f = {k: v for k, v in o['fields'].items() if k in ('name', 'title', 'mol')}
         out = [dict(t, **f) if t['id'] == o.get('id') else t for t in items]
         if not all(good(t) for t in out):
@@ -81,10 +84,14 @@ class Handler(SimpleHTTPRequestHandler):
         b = json.dumps(obj, ensure_ascii=False).encode('utf-8')
         self.send_response(code)
         self.send_header('Content-Type', 'application/json; charset=utf-8')
-        self.send_header('Cache-Control', 'no-store')
         self.send_header('Content-Length', str(len(b)))
         self.end_headers()
         self.wfile.write(b)
+
+    def end_headers(self):
+        # 브라우저가 매번 바뀌었는지 묻게(안 바뀌면 304) — git pull 뒤 옛 js·css 가 남지 않는다
+        self.send_header('Cache-Control', 'no-cache')
+        super().end_headers()
 
     def do_GET(self):
         if not self._api():
@@ -99,10 +106,10 @@ class Handler(SimpleHTTPRequestHandler):
     def do_POST(self):
         if not self._api():
             return self.send_error(404)
-        n = int(self.headers.get('Content-Length') or 0)
-        if n <= 0 or n > MAX_BODY:
-            return self.send_error(413)
         try:
+            n = int(self.headers.get('Content-Length') or 0)
+            if n <= 0 or n > MAX_BODY:
+                return self.send_error(413)
             o = json.loads(self.rfile.read(n).decode('utf-8'))
             with LOCK:
                 items = load()
@@ -115,6 +122,8 @@ class Handler(SimpleHTTPRequestHandler):
                 save(items)
         except (ValueError, TypeError, AttributeError, KeyError):
             return self.send_error(400)
+        except OSError:  # 저장 폴더에 못 씀(권한·디스크)
+            return self.send_error(500, 'templates.json write failed')
         self._json({'items': items})
 
 

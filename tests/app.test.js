@@ -152,6 +152,26 @@ const H = require('./helpers');
   await p.waitForTimeout(200);
   v1 = await view();
   ok('Space+끌기 = 화면 이동 · 그림 그대로', Math.abs(v1.tx - v0.tx + 80) < 1 && Math.abs(v1.ty - v0.ty - 40) < 1 && (await molStr()) === m0, { dx: v1.tx - v0.tx, dy: v1.ty - v0.ty });
+  // 18) 붙여넣기 = 새로 생긴 것만 고른 채(원본이 같이 끌려가지 않게)
+  await p.click('[data-act="new"]');
+  await p.click('#tpls [data-tpl="b:AlMe3"]');
+  await p.keyboard.press('Control+a');
+  await p.keyboard.press('Control+c');
+  const pm = await S(300, 200);
+  await p.mouse.move(pm.x, pm.y);
+  await p.keyboard.press('Control+v');
+  const ps = await p.evaluate(() => ({ atoms: CD.ed.mol.A.size, sel: CD.ed.sel.atoms.size }));
+  ok('붙여넣기 = 사본만 고름', ps.atoms === 8 && ps.sel === 4, ps);
+  // 19) 한글 입력 상태(key 가 'Process'·'ㅋ')에서도 원자 글쇠 · Ctrl+Z
+  const ime = await p.evaluate(() => {
+    const ed = CD.ed, a = [...ed.mol.A.values()].find(x => x.el === 'Al'), n = ed.mol.A.size;
+    ed.hover = { type: 'atom', id: a.id };
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Process', code: 'KeyN', bubbles: true }));
+    const el = ed.mol.A.get(a.id).el;
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'ㅋ', code: 'KeyZ', ctrlKey: true, bubbles: true }));
+    return { el, undone: [...ed.mol.A.values()].filter(x => x.el === 'Al').length, n, n2: ed.mol.A.size };
+  });
+  ok('한글 입력 상태에서도 N 글쇠 · Ctrl+Z', ime.el === 'N' && ime.undone === 2 && ime.n2 === ime.n, ime);
   ok('콘솔 오류 없음', errs.length === 0, errs);
   const fails = report();
   await b.close();

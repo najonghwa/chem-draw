@@ -205,10 +205,13 @@
     if (!t) return;
     const fr = JSON.parse(JSON.stringify(t.mol)), r = $('#cv').getBoundingClientRect(), v = ed.view, B = CD.BOND;
     let at = { x: (r.width / 2 - v.tx) / v.s, y: (r.height / 2 - v.ty) / v.s };
+    // 조각의 왼쪽 끝이 지금 그림 오른쪽 끝에서 결합 3칸 — 넓은 틀(반응식)도 겹치지 않게
+    const xs = (fr.atoms || []).map(a => a.x).concat((fr.texts || []).map(q => q.x), ...(fr.arrows || []).map(q => [q.x1, q.x2]));
+    const w = xs.length ? Math.max(...xs) - Math.min(...xs) : 0;
     const bb = ed.mol.isEmpty() ? null : CD.molBox(ed.mol, ed.ctx);
-    if (bb) at = { x: bb.x1 + 4 * B, y: (bb.y0 + bb.y1) / 2 };
+    if (bb) at = { x: bb.x1 + 3 * B + w / 2, y: (bb.y0 + bb.y1) / 2 };
     ed.insert(fr, at);
-    const sx = at.x * v.s + v.tx;
+    const sx = (at.x + w / 2) * v.s + v.tx;
     if (sx > r.width - 60) ed.fit();
   }
 
@@ -241,7 +244,10 @@
   }
   async function tplRun(o, done) {
     try { await lib.op(o); if (done) toast(done); }
-    catch (e) { toast('틀 저장 안 됨: ' + e.message); }
+    catch (e) {
+      toast('틀 저장 안 됨: ' + e.message);
+      try { await lib.load(); } catch (e2) { /* 목록은 그대로 */ }
+    }
     renderTpls();
   }
   function tplSave() {
@@ -371,7 +377,7 @@
   } catch (e) { /* 망가진 저장본은 무시 */ }
   updateInfo();
   markTool();
-  lib.load().then(renderTpls);
+  lib.load().catch(e => toast('틀 불러오기 안 됨: ' + e.message)).then(renderTpls);
   // 창 크기가 바뀌어도 그림이 그림판 가운데를 지키게
   let cvW = 0, cvH = 0;
   new ResizeObserver(([en]) => {

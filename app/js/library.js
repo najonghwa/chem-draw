@@ -18,7 +18,9 @@
     switch (o.op) {
       case 'add': return has(o.item.id) ? items : items.concat([o.item]);
       case 'del': return items.filter(t => t.id !== o.id);
-      case 'set': return items.map(t => (t.id === o.id ? Object.assign({}, t, o.fields) : t));
+      case 'set':
+        if (!has(o.id)) throw new Error('없는 틀');
+        return items.map(t => (t.id === o.id ? Object.assign({}, t, o.fields) : t));
       case 'restore': { // o.items = 기본 틀 전체 — 빠진 것만 제자리에(고친 기본 틀은 고친 대로)
         const sids = new Set(o.items.map(t => t.id)), now = new Map(items.map(t => [t.id, t]));
         return o.items.map(t => now.get(t.id) || t).concat(items.filter(t => !sids.has(t.id)));
@@ -29,15 +31,20 @@
 
   lib.load = async function () {
     if (location.protocol !== 'file:') {
-      try {
-        const r = await fetch(API, { cache: 'no-store' });
-        if (r.ok && (r.headers.get('content-type') || '').includes('json')) {
-          const j = await r.json();
-          lib.server = true;
-          lib.items = Array.isArray(j.items) ? j.items : lib.seeds();
-          return lib.items;
-        }
-      } catch (e) { /* 틀 저장이 없는 서버 */ }
+      let r = null;
+      try { r = await fetch(API, { cache: 'no-store' }); } catch (e) { /* 서버가 안 받음 */ }
+      if (r && r.ok && (r.headers.get('content-type') || '').includes('json')) {
+        const j = await r.json();
+        lib.server = true;
+        lib.items = Array.isArray(j.items) ? j.items : lib.seeds();
+        return lib.items;
+      }
+      // 틀 저장이 있는 서버인데 못 읽음(파일이 깨짐 · 잠깐 끊김) — 말없이 브라우저 저장으로 넘어가지 않는다
+      if ((r && r.status >= 500) || lib.server) {
+        lib.server = true;
+        if (!lib.items.length) lib.items = lib.seeds();
+        throw new Error('서버 ' + (r ? r.status : '응답 없음'));
+      }
     }
     lib.server = false;
     try {

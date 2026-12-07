@@ -16,7 +16,7 @@ sh run.sh            # 포트 8791 · 다른 포트: sh run.sh 8080
 
 - 열기: 워크스페이스 포트 공유 주소, 또는 `http://<서버>:8791`
 - 끄기: `sh run.sh stop`
-- 새 판: `git pull` → `sh run.sh stop` → `sh run.sh` → 브라우저 새로고침(저장한 틀 `data/` 는 그대로)
+- 새 판: `git pull` → `sh run.sh stop` → `sh run.sh` → 브라우저 새로고침(저장한 틀 `data/` 는 그대로). 2026-12-07 이전 판을 열어 본 브라우저는 처음 한 번만 Ctrl+Shift+R
 - 그림 복사는 https·localhost 주소에서만 된다(브라우저 규칙). `http://<서버>:<포트>` 로 열면 복사 단추가 같은 그림을 PNG 로 내려받는다.
 
 ## 그리기

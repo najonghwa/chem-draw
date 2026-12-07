@@ -1,6 +1,7 @@
 // 틀 시험: + 저장 · 다시 열어도 남음 · 넣기 · 이름 바꾸기 · 그림 바꾸기 · 지우기 · 기본 틀 되살리기 · 반응식 틀 · 파일로 열 때
 // node tests/templates.test.js   (serve.py 를 임시 폴더로 따로 켜서 시험 — tests/helpers.js)
 const H = require('./helpers');
+const fs = require('fs');
 const path = require('path');
 const { pathToFileURL } = require('url');
 
@@ -20,7 +21,7 @@ const { pathToFileURL } = require('url');
   const atoms = p => p.evaluate(() => CD.ed.mol.A.size);
 
   const p = await b.newPage({ viewport: { width: 1707, height: 843 } });
-  watch(p);
+  watch(p, /status of (400|500)/);
   await p.goto(srv.url);
   await ready(p);
   ok('서버 저장 · 기본 틀 10개 + [+ 저장]', (await p.evaluate(() => CD.lib.server)) && (await chips(p)).length === 10 && !!(await p.$('[data-act="tplAdd"]')));
@@ -118,7 +119,40 @@ const { pathToFileURL } = require('url');
   await p.waitForFunction(() => CD.lib.items.length === 12);
   ok('따옴표·꺾쇠 이름', (await chips(p)).includes('A "B" <C>'), await chips(p));
 
-  // 12) 파일로 열기(서버 없음) → 이 브라우저에 저장
+  // 12) 넓은 틀(반응식)을 그림 옆에 넣어도 겹치지 않음
+  const right0 = await p.evaluate(() => CD.molBox(CD.ed.mol, CD.ed.ctx).x1);
+  await p.click(`#tpls [data-tpl="${sid}"]`);
+  const left1 = await p.evaluate(() => {
+    const ed = CD.ed, m = ed.mol, xs = [...ed.sel.atoms].map(i => m.A.get(i).x);
+    for (const i of ed.sel.arrows) xs.push(m.R.get(i).x1, m.R.get(i).x2);
+    for (const i of ed.sel.texts) xs.push(m.T.get(i).x);
+    return Math.min(...xs);
+  });
+  ok('넓은 틀 = 지금 그림 오른쪽에 떨어뜨려 놓음', left1 - right0 > 100, { right0: Math.round(right0), left1: Math.round(left1) });
+
+  // 13) 새 판을 받으면 새로고침에 바로 보이게: 정적 파일은 매번 서버에 묻는다
+  const cc = await p.evaluate(async () => (await fetch('js/app.js')).headers.get('cache-control'));
+  ok('js = Cache-Control no-cache', /no-cache/.test(cc || ''), cc);
+
+  // 14) 그사이 다른 사람이 지운 틀을 고치면 '안 됨' + 목록 새로
+  await p.evaluate(id => fetch('api/templates', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ op: 'del', id }) }), sid);
+  await p.click('[data-act="tplEdit"]');
+  await p.fill(`#tpls .row[data-id="${sid}"] input`, '없어진 틀');
+  await p.keyboard.press('Enter');
+  await p.waitForFunction(id => !document.querySelector(`#tpls .row[data-id="${id}"]`), sid);
+  ok('지워진 틀 고치기 = 안 됨 알림 · 그 줄 사라짐', /안 됨/.test(await toast(p)) && (await count(p)) === srv.file().length, await toast(p));
+  await p.click('[data-act="tplEdit"]');
+
+  // 15) 서버 틀 파일이 깨지면 말없이 브라우저 저장으로 넘어가지 않고 알림
+  const tfile = path.join(srv.data, 'templates.json'), keep = fs.readFileSync(tfile);
+  fs.writeFileSync(tfile, '{oops');
+  await p.reload();
+  await ready(p);
+  const broke = { server: await p.evaluate(() => CD.lib.server), toast: await toast(p) };
+  fs.writeFileSync(tfile, keep);
+  ok('틀 파일 깨짐 = 알림 · 서버 저장 그대로', broke.server === true && /불러오기 안 됨/.test(broke.toast), broke);
+
+  // 16) 파일로 열기(서버 없음) → 이 브라우저에 저장
   const fp = await b.newPage({ viewport: { width: 1707, height: 843 } });
   watch(fp, /font|woff2|CORS/i);
   await fp.goto(pathToFileURL(path.join(H.ROOT, 'app', 'index.html')).href);
