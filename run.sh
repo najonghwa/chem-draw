@@ -1,6 +1,6 @@
 #!/bin/sh
 # 구조식 그리기 서버 — sh run.sh [포트] (기본 8791) · 끄기: sh run.sh stop
-# serve.py: app/ 화면만 내보내고, 틀은 data/templates.json 에 저장한다.
+# serve.py: app/ 화면만 내보낸다. 그림·틀은 각자의 브라우저에 저장(사람마다 따로).
 cd "$(dirname "$0")" || exit 1
 
 # 이전 판(python3 -m http.server)으로 켠 서버도 알아본다 — git pull 뒤 stop 이 먹게

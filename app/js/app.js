@@ -242,14 +242,16 @@
       `<button data-act="tplDel" class="del${tps.del === t.id ? ' on' : ''}" title="지우기">${tps.del === t.id ? '지우기' : '×'}</button></div>`).join('') +
       (lib.missing().length ? '<button data-act="tplRestore" class="restore">기본 틀 되살리기</button>' : '');
   }
-  async function tplRun(o, done) {
-    try { await lib.op(o); if (done) toast(done); }
+  function tplRun(o, done) {
+    try { lib.op(o); if (done) toast(done); }
     catch (e) {
-      toast('틀 저장 안 됨: ' + e.message);
-      try { await lib.load(); } catch (e2) { /* 목록은 그대로 */ }
+      toast('틀 저장 안 됨: ' + (e.name === 'QuotaExceededError' ? '저장 공간 부족' : e.message));
+      lib.load();
     }
     renderTpls();
   }
+  // 고치려던 틀을 그사이 다른 탭에서 지움
+  function gone() { toast('틀 저장 안 됨: 없는 틀'); renderTpls(); }
   function tplSave() {
     const inp = $('#tplName'), name = inp.value.trim();
     if (!name) { inp.focus(); return; }
@@ -260,6 +262,7 @@
   }
   function tplAct(a, b) {
     const row = b.closest('[data-id]'), id = row && row.dataset.id, t = id && lib.items.find(x => x.id === id);
+    if (row && !t) { gone(); return; }
     if (a !== 'tplDel') tps.del = null;
     switch (a) {
       case 'tplEdit': tps.edit = !tps.edit; tps.adding = false; renderTpls(); break;
@@ -301,7 +304,8 @@
   // 이름 바꾸기 — Enter 나 칸을 벗어날 때
   tplBox.addEventListener('change', e => {
     const row = e.target.closest('[data-id]'), t = row && lib.items.find(x => x.id === row.dataset.id);
-    if (!t) return;
+    if (!row) return;
+    if (!t) { gone(); return; }
     const name = e.target.value.trim();
     if (!name) { e.target.value = t.name; return; }
     if (name !== t.name) tplRun({ op: 'set', id: t.id, fields: { name } }, '이름 바꿈');
@@ -377,7 +381,10 @@
   } catch (e) { /* 망가진 저장본은 무시 */ }
   updateInfo();
   markTool();
-  lib.load().catch(e => toast('틀 불러오기 안 됨: ' + e.message)).then(renderTpls);
+  lib.load();
+  renderTpls();
+  // 다른 탭에서 틀을 바꾸면 — 이름을 적는 중이 아니면 바로 새로
+  lib.onChange = () => { const a = document.activeElement; if (!(a && a.tagName === 'INPUT' && tplBox.contains(a))) renderTpls(); };
   // 창 크기가 바뀌어도 그림이 그림판 가운데를 지키게
   let cvW = 0, cvH = 0;
   new ResizeObserver(([en]) => {

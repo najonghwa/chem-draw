@@ -1,7 +1,7 @@
-// 시험 도우미 — serve.py 를 임시 저장 폴더로 따로 켠다(진짜 틀 data/ 를 건드리지 않게)
+// 시험 도우미 — serve.py 를 빈 포트로 따로 켠다
 // playwright-core 가 없으면: npm i --no-save playwright-core && npx playwright-core install chromium
 const { spawn } = require('child_process');
-const fs = require('fs'), os = require('os'), path = require('path'), net = require('net');
+const path = require('path'), net = require('net');
 
 const ROOT = path.join(__dirname, '..');
 const { chromium } = require(process.env.PLAYWRIGHT || 'playwright-core');
@@ -10,18 +10,16 @@ const freePort = () => new Promise(r => { const s = net.createServer().listen(0,
 
 async function startServer() {
   const port = await freePort();
-  const data = fs.mkdtempSync(path.join(os.tmpdir(), 'chemdraw-'));
   const py = process.env.PYTHON || (process.platform === 'win32' ? 'python' : 'python3');
-  const proc = spawn(py, [path.join(ROOT, 'serve.py'), String(port)], { env: { ...process.env, CHEMDRAW_DATA: data }, stdio: 'ignore' });
+  const proc = spawn(py, [path.join(ROOT, 'serve.py'), String(port)], { stdio: 'ignore' });
   const url = `http://127.0.0.1:${port}/`;
   for (let i = 0; i < 100; i++) {
     try { if ((await fetch(url)).ok) break; } catch (e) { /* 아직 안 켜짐 */ }
     await new Promise(r => setTimeout(r, 100));
   }
   return {
-    url, data,
-    file: () => { try { return JSON.parse(fs.readFileSync(path.join(data, 'templates.json'), 'utf8')); } catch (e) { return null; } },
-    close: async () => { proc.kill(); await new Promise(r => setTimeout(r, 300)); try { fs.rmSync(data, { recursive: true, force: true }); } catch (e) { /* 지우기 실패는 무시 */ } }
+    url,
+    close: async () => { proc.kill(); await new Promise(r => setTimeout(r, 300)); }
   };
 }
 

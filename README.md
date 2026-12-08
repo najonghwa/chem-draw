@@ -4,7 +4,7 @@ precursor 구조식과 합성 반응식을 브라우저에서 그리는 도구. 
 
 ## 켜기
 
-내 PC: `app/index.html` 더블클릭(틀은 이 브라우저에만 저장) 또는 `python serve.py` → http://127.0.0.1:8791
+내 PC: `app/index.html` 더블클릭 또는 `python serve.py` → http://127.0.0.1:8791
 
 서버(사내 워크스페이스 등) — python3(3.7 이상)만 있으면 된다.
 
@@ -16,7 +16,8 @@ sh run.sh            # 포트 8791 · 다른 포트: sh run.sh 8080
 
 - 열기: 워크스페이스 포트 공유 주소, 또는 `http://<서버>:8791`
 - 끄기: `sh run.sh stop`
-- 새 판: `git pull` → `sh run.sh stop` → `sh run.sh` → 브라우저 새로고침(저장한 틀 `data/` 는 그대로). 2026-12-07 이전 판을 열어 본 브라우저는 처음 한 번만 Ctrl+Shift+R
+- 새 판: `git pull` → `sh run.sh stop` → `sh run.sh` → 브라우저 새로고침(그림·틀은 브라우저에 있어 그대로). 2026-12-07 이전 판을 열어 본 브라우저는 처음 한 번만 Ctrl+Shift+R
+- 2026-12-08 이전에 받은 사본은 처음 한 번만 `git fetch origin` → `git reset --hard origin/main`(커밋 기록을 다시 써서 `git pull` 이 안 됨 · 직접 고친 파일이 있으면 먼저 따로 복사)
 - 그림 복사는 https·localhost 주소에서만 된다(브라우저 규칙). `http://<서버>:<포트>` 로 열면 복사 단추가 같은 그림을 PNG 로 내려받는다.
 
 ## 그리기
@@ -33,7 +34,8 @@ sh run.sh            # 포트 8791 · 다른 포트: sh run.sh 8080
 - 틀 클릭 = 그림에 넣기
 - **+ 저장**: 지금 그림을 틀로(고른 것이 있으면 그것만, 화살표·글도) — 이름 칸은 분자식으로 채워짐 · Enter 저장 · Esc 취소
 - **편집**: 이름 고치기(Enter) · 바꾸기 = 그 틀을 지금 그림으로 · × → 빨간 지우기 = 지움 · 기본 틀도 지울 수 있고 **기본 틀 되살리기**로 다시
-- 저장 위치: `run.sh`·`serve.py` 로 켜면 서버의 `data/templates.json` — 같은 주소를 쓰는 사람이 함께 보고, 브라우저를 바꾸거나 `git pull` 해도 남는다. `index.html` 을 파일로 열면 그 브라우저에만.
+- 저장 위치: 각자의 브라우저 — 같은 주소로 들어와도 사람마다 따로(남의 틀은 안 보이고 내 틀도 남에게 안 보임). 기본 10종은 모두 같음. 같은 브라우저라도 주소(포트)가 바뀌면 따로.
+- 다른 PC 로 옮기기: 그 그림을 .json 으로 저장(Ctrl+S) → 다른 PC 에서 열기 → + 저장
 
 ## 반응식
 
@@ -69,11 +71,11 @@ app/js/library.js     틀 모음(저장 · 이름 · 바꾸기 · 지우기 · �
 app/js/io.js          Molfile · SMILES · SVG · PNG
 app/js/app.js         도구 막대 · 정보 칸 · 파일
 app/fonts/            Pretendard(화면 글꼴, OFL) — 인터넷 없어도 같은 모양
-serve.py              서버(app/ 만 내보냄 + 틀 저장 api/templates → data/templates.json)
+serve.py              서버(app/ 만 내보냄 — 그림·틀은 저장하지 않음)
 run.sh                서버 켜기·끄기
 tests/app.test.js     브라우저 시험 — 그리기·반응식·손 도구
-tests/templates.test.js  브라우저 시험 — 틀 저장·편집·지우기·되살리기
-tests/helpers.js      시험용 서버(임시 폴더) · 결과 모으기
+tests/templates.test.js  브라우저 시험 — 틀 저장·편집·지우기·되살리기 · 사람마다 따로 · 다른 탭
+tests/helpers.js      시험용 서버 · 결과 모으기
 ```
 
 시험(playwright-core 필요 — 없으면 `npm i --no-save playwright-core && npx playwright-core install chromium`):

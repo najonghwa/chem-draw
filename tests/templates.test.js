@@ -1,7 +1,7 @@
-// 틀 시험: + 저장 · 다시 열어도 남음 · 넣기 · 이름 바꾸기 · 그림 바꾸기 · 지우기 · 기본 틀 되살리기 · 반응식 틀 · 파일로 열 때
-// node tests/templates.test.js   (serve.py 를 임시 폴더로 따로 켜서 시험 — tests/helpers.js)
+// 틀 시험: + 저장 · 다시 열어도 남음 · 넣기 · 이름 바꾸기 · 그림 바꾸기 · 지우기 · 기본 틀 되살리기 · 반응식 틀
+//          · 사람(브라우저)마다 따로 · 같은 브라우저의 다른 탭 · 파일로 열 때
+// node tests/templates.test.js   (serve.py 를 빈 포트로 따로 켜서 시험 — tests/helpers.js)
 const H = require('./helpers');
-const fs = require('fs');
 const path = require('path');
 const { pathToFileURL } = require('url');
 
@@ -19,12 +19,29 @@ const { pathToFileURL } = require('url');
   const count = p => p.evaluate(() => CD.lib.items.length);
   const toast = p => p.evaluate(() => document.getElementById('toast').textContent);
   const atoms = p => p.evaluate(() => CD.ed.mol.A.size);
+  const store = p => p.evaluate(() => JSON.parse(localStorage.getItem('chemdraw.tpls') || 'null'));
+  // 브라우저 하나 = 사람 하나(newContext 마다 저장소가 따로)
+  const person = () => b.newContext({ viewport: { width: 1707, height: 843 } });
+  const open = async ctx => {
+    const q = await ctx.newPage();
+    watch(q);
+    await q.goto(srv.url);
+    await ready(q);
+    return q;
+  };
+  // 그림에 틀 하나 넣고 + 저장 → 이름
+  const saveAs = async (q, from, name) => {
+    await q.click('[data-act="new"]');
+    await q.click(`#tpls [data-tpl="${from}"]`);
+    await q.click('[data-act="tplAdd"]');
+    await q.fill('#tplName', name);
+    await q.keyboard.press('Enter');
+    await q.waitForFunction(nm => CD.lib.items.some(t => t.name === nm), name);
+  };
 
-  const p = await b.newPage({ viewport: { width: 1707, height: 843 } });
-  watch(p, /status of (400|500)/);
-  await p.goto(srv.url);
-  await ready(p);
-  ok('서버 저장 · 기본 틀 10개 + [+ 저장]', (await p.evaluate(() => CD.lib.server)) && (await chips(p)).length === 10 && !!(await p.$('[data-act="tplAdd"]')));
+  const ctx = await person();
+  const p = await open(ctx);
+  ok('기본 틀 10개 + [+ 저장]', (await chips(p)).length === 10 && !!(await p.$('[data-act="tplAdd"]')));
 
   // 1) 빈 그림에서 + 저장 → 막음
   await p.click('[data-act="tplAdd"]');
@@ -40,7 +57,7 @@ const { pathToFileURL } = require('url');
   await p.fill('#tplName', '내 틀 Hf');
   await p.keyboard.press('Enter');
   await p.waitForFunction(() => CD.lib.items.length === 11);
-  ok('+ 저장 → 틀 11개 · 서버 파일에도', (await chips(p)).includes('내 틀 Hf') && (srv.file() || []).length === 11, await chips(p));
+  ok('+ 저장 → 틀 11개 · 이 브라우저 저장본에도', (await chips(p)).includes('내 틀 Hf') && ((await store(p)) || []).length === 11, await chips(p));
 
   // 3) 다시 열어도 남음
   await p.reload();
@@ -60,7 +77,7 @@ const { pathToFileURL } = require('url');
   await p.fill(`${row} input`, 'Butoxy 시험');
   await p.keyboard.press('Enter');
   await p.waitForFunction(i => CD.lib.items.find(t => t.id === i).name === 'Butoxy 시험', id);
-  ok('이름 바꾸기 → 서버 파일에도', srv.file().find(t => t.id === id).name === 'Butoxy 시험');
+  ok('이름 바꾸기 → 저장본에도', (await store(p)).find(t => t.id === id).name === 'Butoxy 시험');
 
   // 6) 그림 바꾸기: CpHf 를 그리고 그 줄의 [바꾸기]
   await p.click('[data-act="tplEdit"]');
@@ -70,7 +87,7 @@ const { pathToFileURL } = require('url');
   await p.click('[data-act="tplEdit"]');
   await p.click(`${row} [data-act="tplRe"]`);
   await p.waitForFunction(i => CD.lib.items.find(t => t.id === i).title === 'C11H23HfN3', id);
-  const saved = srv.file().find(t => t.id === id);
+  const saved = (await store(p)).find(t => t.id === id);
   ok('바꾸기 → 그 틀이 지금 그림으로', saved.mol.atoms.length === nCp && saved.title === 'C11H23HfN3', { atoms: saved.mol.atoms.length, nCp, title: saved.title });
 
   // 7) 지우기: × → [지우기] → 한 번 더
@@ -78,7 +95,7 @@ const { pathToFileURL } = require('url');
   ok('× 한 번 = 빨간 [지우기]로 확인', (await p.textContent(`${row} [data-act="tplDel"]`)) === '지우기' && (await count(p)) === 11);
   await p.click(`${row} [data-act="tplDel"]`);
   await p.waitForFunction(() => CD.lib.items.length === 10);
-  ok('한 번 더 = 지움(서버 파일도)', !(await p.$(row)) && srv.file().length === 10);
+  ok('한 번 더 = 지움(저장본도)', !(await p.$(row)) && (await store(p)).length === 10);
 
   // 8) 기본 틀도 지우기 → [기본 틀 되살리기]
   const brow = '#tpls .row[data-id="b:Hf(NMe2)4"]';
@@ -88,7 +105,7 @@ const { pathToFileURL } = require('url');
   ok('기본 틀 지움 → 되살리기 단추', !!(await p.$('[data-act="tplRestore"]')));
   await p.click('[data-act="tplRestore"]');
   await p.waitForFunction(() => CD.lib.items.length === 10);
-  const order = srv.file().map(t => t.id);
+  const order = (await store(p)).map(t => t.id);
   ok('되살리기 = 10개 · 제자리(3번째) · 단추 사라짐', !(await p.$('[data-act="tplRestore"]')) && order.length === 10 && order[2] === 'b:Hf(NMe2)4', order);
   await p.click('[data-act="tplEdit"]');
 
@@ -134,35 +151,57 @@ const { pathToFileURL } = require('url');
   const cc = await p.evaluate(async () => (await fetch('js/app.js')).headers.get('cache-control'));
   ok('js = Cache-Control no-cache', /no-cache/.test(cc || ''), cc);
 
-  // 14) 그사이 다른 사람이 지운 틀을 고치면 '안 됨' + 목록 새로
-  await p.evaluate(id => fetch('api/templates', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ op: 'del', id }) }), sid);
-  await p.click('[data-act="tplEdit"]');
-  await p.fill(`#tpls .row[data-id="${sid}"] input`, '없어진 틀');
-  await p.keyboard.press('Enter');
-  await p.waitForFunction(id => !document.querySelector(`#tpls .row[data-id="${id}"]`), sid);
-  ok('지워진 틀 고치기 = 안 됨 알림 · 그 줄 사라짐', /안 됨/.test(await toast(p)) && (await count(p)) === srv.file().length, await toast(p));
-  await p.click('[data-act="tplEdit"]');
-
-  // 15) 서버 틀 파일이 깨지면 말없이 브라우저 저장으로 넘어가지 않고 알림
-  const tfile = path.join(srv.data, 'templates.json'), keep = fs.readFileSync(tfile);
-  fs.writeFileSync(tfile, '{oops');
+  // 14) 다른 사람(다른 브라우저)이 같은 주소로 들어오면 기본 틀만 — 서로의 틀이 섞이지 않는다
+  const ctxB = await person();
+  const q = await open(ctxB);
+  const qc = await chips(q);
+  ok('다른 사람 = 기본 틀 10개만(내 틀 안 보임)', qc.length === 10 && !qc.includes('반응식 틀'), qc);
+  await saveAs(q, 'b:AlMe3', '남의 틀');
   await p.reload();
   await ready(p);
-  const broke = { server: await p.evaluate(() => CD.lib.server), toast: await toast(p) };
-  fs.writeFileSync(tfile, keep);
-  ok('틀 파일 깨짐 = 알림 · 서버 저장 그대로', broke.server === true && /불러오기 안 됨/.test(broke.toast), broke);
+  const pc = await chips(p);
+  ok('남이 저장한 틀은 내 화면에 없음 · 내 틀은 그대로', !pc.includes('남의 틀') && pc.includes('반응식 틀') && pc.length === 12, pc);
+  await ctxB.close();
 
-  // 16) 파일로 열기(서버 없음) → 이 브라우저에 저장
-  const fp = await b.newPage({ viewport: { width: 1707, height: 843 } });
+  // 15) 같은 브라우저의 다른 탭 — 저장하면 이 탭 목록에도 바로
+  const p2 = await open(ctx);
+  await saveAs(p2, 'b:AlMe3', '옆 탭 틀');
+  await p.waitForFunction(() => [...document.querySelectorAll('#tpls [data-tpl]')].some(x => x.textContent === '옆 탭 틀'), null, { timeout: 3000 }).catch(() => {});
+  ok('다른 탭에서 저장 → 이 탭에도 바로 보임', (await chips(p)).includes('옆 탭 틀'), await chips(p));
+
+  // 16) 목록이 늦게 바뀐 탭에서 저장해도 다른 탭이 저장한 틀을 덮지 않음
+  await saveAs(p2, 'b:AlMe3', '덮이면 안 됨');
+  await p.waitForFunction(() => CD.lib.items.some(t => t.name === '덮이면 안 됨'));
+  await p.evaluate(() => { CD.lib.items = CD.lib.items.filter(t => t.name !== '덮이면 안 됨'); }); // 아직 소식을 못 받은 탭처럼
+  await saveAs(p, 'b:Hf(NMe2)4', '늦은 탭 틀');
+  const names = (await store(p)).map(t => t.name);
+  ok('늦은 탭 저장 = 두 탭 것 모두 남음', names.includes('덮이면 안 됨') && names.includes('늦은 탭 틀'), names);
+
+  // 17) 이름을 고치는 사이 다른 탭에서 그 틀을 지우면 '없는 틀' 알림 · 그 줄 사라짐
+  const lid = await p.evaluate(() => CD.lib.items.find(t => t.name === '늦은 탭 틀').id);
+  await p.click('[data-act="tplEdit"]');
+  await p.fill(`#tpls .row[data-id="${lid}"] input`, '없어진 틀');
+  await p2.evaluate(i => CD.lib.op({ op: 'del', id: i }), lid);
+  await p.waitForTimeout(200);
+  await p.keyboard.press('Enter');
+  await p.waitForFunction(i => !document.querySelector(`#tpls .row[data-id="${i}"]`), lid);
+  ok('지워진 틀 고치기 = 없는 틀 알림 · 그 줄 사라짐', /없는 틀/.test(await toast(p)) && (await count(p)) === (await store(p)).length, await toast(p));
+  await p.click('[data-act="tplEdit"]');
+  await p2.close();
+
+  // 18) 저장본이 깨져 있으면 기본 틀로 시작(오류 없이)
+  await p.evaluate(() => localStorage.setItem('chemdraw.tpls', '{oops'));
+  await p.reload();
+  await ready(p);
+  ok('깨진 저장본 = 기본 틀 10개', (await chips(p)).length === 10);
+
+  // 19) 파일로 열기(서버 없음)도 같은 방식 — 이 브라우저에 저장
+  const fp = await ctx.newPage();
   watch(fp, /font|woff2|CORS/i);
   await fp.goto(pathToFileURL(path.join(H.ROOT, 'app', 'index.html')).href);
   await ready(fp);
-  ok('파일로 열면 브라우저 저장 · 기본 틀 10개', !(await fp.evaluate(() => CD.lib.server)) && (await chips(fp)).length === 10);
-  await fp.click('#tpls [data-tpl="b:TMA"]').catch(() => fp.click('#tpls [data-tpl="b:AlMe3"]'));
-  await fp.click('[data-act="tplAdd"]');
-  await fp.fill('#tplName', '파일 틀');
-  await fp.keyboard.press('Enter');
-  await fp.waitForFunction(() => CD.lib.items.length === 11);
+  ok('파일로 열기 · 기본 틀 10개', (await chips(fp)).length === 10);
+  await saveAs(fp, 'b:AlMe3', '파일 틀');
   await fp.reload();
   await ready(fp);
   ok('파일로 열어도 다시 열면 남음', (await chips(fp)).includes('파일 틀'));
