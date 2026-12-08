@@ -10,7 +10,7 @@
   const ed = (CD.ed = {
     mol: new CD.Mol(), tool: 'b1', elem: 'N',
     sel: { atoms: new Set(), bonds: new Set(), arrows: new Set(), texts: new Set() },
-    hover: null, view: { tx: 0, ty: 0, s: 1 }, hist: [], fut: [],
+    hover: null, view: { tx: 0, ty: 0, s: 1 }, hist: [], fut: [], snaps: 0,
     drag: null, preview: null, ctx: null, clip: null, lastClick: null, rotH: null, mouse: null,
     onChange: null, onSel: null, onView: null, onTool: null
   });
@@ -119,10 +119,11 @@
     ed.hist.push(JSON.stringify(ed.mol));
     if (ed.hist.length > 300) ed.hist.shift();
     ed.fut.length = 0;
+    ed.snaps++; // 기록은 300 에서 멈추므로 '방금 바꿨나' 는 이 수로 본다
   };
   function restore(json) { ed.mol = CD.Mol.from(JSON.parse(json)); ed.clearSel(); ed.hover = null; }
-  ed.undo = function () { if (!ed.hist.length) return; ed.fut.push(JSON.stringify(ed.mol)); restore(ed.hist.pop()); ed.changed(); };
-  ed.redo = function () { if (!ed.fut.length) return; ed.hist.push(JSON.stringify(ed.mol)); restore(ed.fut.pop()); ed.changed(); };
+  ed.undo = function () { if (!ed.hist.length) return; ed.lastClick = null; ed.fut.push(JSON.stringify(ed.mol)); restore(ed.hist.pop()); ed.changed(); };
+  ed.redo = function () { if (!ed.fut.length) return; ed.lastClick = null; ed.hist.push(JSON.stringify(ed.mol)); restore(ed.fut.pop()); ed.changed(); };
   ed.load = function (mol) { ed.snap(); ed.mol = mol; ed.clearSel(); ed.changed(); ed.fit(); };
 
   /* ---------- 그리기 ---------- */
@@ -468,12 +469,12 @@
     svg.setPointerCapture(e.pointerId);
     const p = ed.pt(e), h = ed.hitFor(p), lc = ed.lastClick;
     // 같은 자리 두 번 클릭 → 이름표·글 입력 (첫 클릭이 바꾼 것은 되돌림), 빈 곳이면 새 원자에 이름표
-    if (lc && performance.now() - lc.t < 380 && Math.hypot(p.x - lc.p.x, p.y - lc.p.y) < 8 / ed.view.s) {
+    // 결합 위와 지우개는 빼고 — 그냥 두 번 누른 것(차수 두 번 · 두 번 지우기), 원자가 새로 생기지 않게
+    if (lc && !lc.bond && ed.tool !== 'erase' && performance.now() - lc.t < 380 && Math.hypot(p.x - lc.p.x, p.y - lc.p.y) < 8 / ed.view.s) {
       ed.lastClick = null;
-      if (lc.n !== null && ed.hist.length === lc.n) restore(ed.hist.pop());
+      if (lc.n !== null && ed.snaps === lc.n) restore(ed.hist.pop());
       ed.render();
       let t = lc.id && ed.mol.A.has(lc.id) ? { type: 'atom', id: lc.id } : ed.hit(lc.p);
-      if (t && t.type === 'bond') t = null;
       ed.drag = null;
       if (!t) { ed.snap(); t = { type: 'atom', id: ed.mol.addAtom(lc.p.x, lc.p.y).id }; }
       ed.changed();
@@ -503,13 +504,13 @@
     if (pan) { pan = null; svg.classList.remove('panning'); return; }
     const d = ed.drag;
     if (!d) return;
-    const p = ed.pt(e), T = CD.tools[ed.kind()], n0 = ed.hist.length;
+    const p = ed.pt(e), T = CD.tools[ed.kind()], n0 = ed.snaps;
     if (T && T.up) T.up(d, p, e);
     ed.drag = null;
     ed.preview = null;
     if (!d.moved) {
       const t = ed.hitFor(d.p0);
-      ed.lastClick = { t: performance.now(), p: d.p0, id: t && t.type === 'atom' ? t.id : null, n: ed.hist.length > n0 ? ed.hist.length : null };
+      ed.lastClick = { t: performance.now(), p: d.p0, id: t && t.type === 'atom' ? t.id : null, n: ed.snaps > n0 ? ed.snaps : null, bond: !!(d.h && d.h.type === 'bond') };
     } else ed.lastClick = null;
     ed.hover = ed.hitFor(p);
     ed.drawHL(); ed.drawUI();
